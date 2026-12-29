@@ -1,0 +1,7 @@
+node_modules/
+android/build/
+android/assets/
+web/
+shots_test/
+*.apk
+*.keystore

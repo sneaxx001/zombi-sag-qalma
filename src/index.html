@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="az">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#070b12">
+<meta name="mobile-web-app-capable" content="yes">
+<title>Zombi: Sağ Qalma</title>
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    margin: 0; padding: 0; width: 100%; height: 100%;
+    overflow: hidden; background: #070b12; color: #e9f1ff;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+    user-select: none; -webkit-user-select: none; touch-action: none; overscroll-behavior: none;
+  }
+  #game { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+  #vignette {
+    position: fixed; inset: 0; pointer-events: none;
+    background: radial-gradient(ellipse at center, rgba(0,0,0,0) 45%, rgba(0,0,0,.62) 100%);
+  }
+  #hurt {
+    position: fixed; inset: 0; pointer-events: none; opacity: 0;
+    background: radial-gradient(ellipse at center, rgba(255,0,0,0) 35%, rgba(200,10,10,.85) 100%);
+    transition: opacity .12s linear;
+  }
+  #hud { position: fixed; inset: 0; pointer-events: none; padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left); transition: opacity .25s; }
+  #stick, #fire, #hud { transition: opacity .25s ease; }
+  body:not(.playing) #hud, body:not(.playing) #stick, body:not(.playing) #fire { opacity: 0; pointer-events: none; }
+  #topbar { display: flex; justify-content: space-between; align-items: flex-start; padding: 12px 14px; gap: 10px; }
+  #hpwrap {
+    position: relative; width: 132px; height: 22px; border-radius: 11px;
+    background: rgba(10,14,22,.72); border: 1px solid rgba(255,255,255,.18); overflow: hidden;
+  }
+  #hpbar {
+    position: absolute; left: 0; top: 0; bottom: 0; width: 100%;
+    background: linear-gradient(90deg, #ff3b3b, #ff7a5c); border-radius: 11px;
+    transition: width .15s linear;
+  }
+  #hptext {
+    position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+    font-size: 12px; font-weight: 800; letter-spacing: .5px; text-shadow: 0 1px 2px #000;
+  }
+  #wavewrap { text-align: center; line-height: 1; }
+  #wavelabel { font-size: 10px; letter-spacing: 3px; color: #9fb3d1; font-weight: 700; }
+  #wavenum { font-size: 28px; font-weight: 900; color: #fff; text-shadow: 0 0 12px rgba(120,200,255,.7); }
+  #scorewrap { text-align: right; font-size: 12px; font-weight: 700; color: #b9c8de; letter-spacing: 1px; }
+  #scorewrap b { display: block; font-size: 22px; color: #ffd166; font-weight: 900; letter-spacing: 0; }
+  #ammo { margin-top: 3px; font-size: 13px; font-weight: 800; color: #9fe3ff; }
+  #reload {
+    position: fixed; left: 50%; top: 19%; transform: translate(-50%,-50%);
+    font-size: 13px; font-weight: 800; letter-spacing: 2px; color: #ffd166;
+    text-shadow: 0 1px 4px #000; opacity: 0; transition: opacity .1s;
+  }
+  #reload.on { opacity: 1; }
+  #banner {
+    position: fixed; left: 0; right: 0; top: 26%; text-align: center; pointer-events: none;
+    opacity: 0; transform: scale(.92); transition: opacity .25s ease, transform .25s ease;
+  }
+  #banner.show { opacity: 1; transform: scale(1); }
+  #banner .big {
+    font-size: 44px; font-weight: 900; letter-spacing: 2px; color: #ff4d4d;
+    text-shadow: 0 0 24px rgba(255,60,60,.8), 0 3px 0 #2a0000;
+  }
+  #banner .sub { margin-top: 4px; font-size: 14px; font-weight: 700; letter-spacing: 2px; color: #dfe9ff; text-shadow: 0 1px 4px #000; }
+
+  #stick {
+    position: fixed; left: max(22px, env(safe-area-inset-left)); bottom: max(26px, env(safe-area-inset-bottom));
+    width: 136px; height: 136px; border-radius: 50%;
+    background: radial-gradient(circle at center, rgba(120,170,255,.10), rgba(10,16,26,.42));
+    border: 2px solid rgba(160,200,255,.28); touch-action: none; z-index: 5;
+  }
+  #knob {
+    position: absolute; left: 50%; top: 50%; width: 58px; height: 58px; margin: -29px 0 0 -29px; border-radius: 50%;
+    background: radial-gradient(circle at 35% 30%, #cfe2ff, #6f8fc4 70%, #3d5478);
+    box-shadow: 0 0 16px rgba(120,180,255,.5); pointer-events: none;
+  }
+  #fire {
+    position: fixed; right: max(24px, env(safe-area-inset-right)); bottom: max(34px, env(safe-area-inset-bottom));
+    width: 104px; height: 104px; border-radius: 50%; border: 3px solid rgba(255,120,120,.65);
+    background: radial-gradient(circle at 35% 30%, #ff8a6b, #c22b2b 65%, #6d0f0f);
+    color: #fff; font: 900 18px/1 system-ui, sans-serif; letter-spacing: 1px;
+    box-shadow: 0 0 26px rgba(255,60,60,.45), inset 0 -5px 10px rgba(0,0,0,.35);
+    touch-action: none; z-index: 5; padding: 0;
+  }
+  #fire.down { transform: scale(.94); filter: brightness(1.25); }
+  #fire:active { transform: scale(.94); }
+
+  .screen {
+    position: fixed; inset: 0; z-index: 10; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; text-align: center; padding: 24px;
+    background: radial-gradient(ellipse at center, rgba(8,12,20,.55) 0%, rgba(4,6,10,.92) 75%);
+  }
+  .screen.hidden { display: none; }
+  .screen h1 {
+    margin: 0; font-size: clamp(46px, 15vw, 84px); font-weight: 900; letter-spacing: 4px; color: #ff3b3b;
+    text-shadow: 0 0 30px rgba(255,50,50,.8), 0 5px 0 #330000;
+  }
+  .screen h2 {
+    margin: 4px 0 18px; font-size: clamp(16px, 5vw, 24px); font-weight: 800; letter-spacing: 8px; color: #dbe7ff;
+  }
+  .screen p { margin: 0 0 26px; max-width: 320px; font-size: 15px; line-height: 1.5; color: #a9bcd8; }
+  .screen button {
+    padding: 16px 46px; border-radius: 14px; border: 0; cursor: pointer;
+    font: 900 18px/1 system-ui, sans-serif; letter-spacing: 2px; color: #1a0505;
+    background: linear-gradient(180deg, #ffd166, #ff9f1c);
+    box-shadow: 0 6px 0 #a85a00, 0 0 28px rgba(255,170,60,.45);
+    touch-action: manipulation;
+  }
+  .screen button:active { transform: translateY(3px); box-shadow: 0 3px 0 #a85a00; }
+  .hint { margin-top: 24px; font-size: 12px; letter-spacing: 1px; color: #7f93b0; }
+  .stats { display: flex; gap: 22px; margin: 6px 0 28px; }
+  .stats div { font-size: 11px; letter-spacing: 2px; color: #92a6c4; font-weight: 700; }
+  .stats b { display: block; margin-top: 2px; font-size: 26px; color: #fff; font-weight: 900; letter-spacing: 0; }
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+<div id="vignette"></div>
+<div id="hurt"></div>
+
+<div id="hud">
+  <div id="topbar">
+    <div id="hpwrap"><div id="hpbar"></div><span id="hptext">100</span></div>
+    <div id="wavewrap"><div id="wavelabel">DALĞA</div><div id="wavenum">1</div></div>
+    <div id="scorewrap">XAL <b id="score">0</b><div id="ammo">12 / 12</div></div>
+  </div>
+</div>
+<div id="reload">DOLDURULUR...</div>
+<div id="banner"><div class="big"></div><div class="sub"></div></div>
+
+<div id="stick"><div id="knob"></div></div>
+<button id="fire">ATƏŞ</button>
+
+<div id="start" class="screen">
+  <h1>ZOMBİ</h1>
+  <h2>SAĞ QALMA</h2>
+  <p>Gecə bitmədi. Ölülər gəldi.<br>Sağ qal və dalğaları dəf et.</p>
+  <button id="playbtn">BAŞLA</button>
+  <div class="hint">Sol: hərəkət &nbsp;•&nbsp; Sağ: atəş</div>
+</div>
+
+<div id="over" class="screen hidden">
+  <h1>ÖLDÜN</h1>
+  <p>Zombilər səni tutdu.</p>
+  <div class="stats">
+    <div>XAL <b id="overscore">0</b></div>
+    <div>DALĞA <b id="overwave">0</b></div>
+    <div>ÖLDÜRÜLƏN <b id="overkills">0</b></div>
+  </div>
+  <button id="againbtn">YENİDƏN BAŞLA</button>
+</div>
+
+<script src="game.js"></script>
+</body>
+</html>
